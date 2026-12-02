@@ -13,7 +13,7 @@ export const GEOMETRIES: GeometryItem[] = [
       "Memiliki 12 diagonal bidang dan 4 diagonal ruang.",
     ],
     targetIndex: 0,
-    modelGlbPath: "/models/cube.glb",
+    modelGlbPath: "/models/kubus.glb",
     markerPreviewPath: "/markers/previews/cube.svg",
     formulaVolume: {
       formula: "V = s³",
@@ -46,7 +46,7 @@ export const GEOMETRIES: GeometryItem[] = [
       "Memiliki 8 titik sudut.",
     ],
     targetIndex: 1,
-    modelGlbPath: "/models/cuboid.glb",
+    modelGlbPath: "/models/balok.glb",
     markerPreviewPath: "/markers/previews/cuboid.svg",
     formulaVolume: {
       formula: "V = p × l × t",
@@ -81,7 +81,7 @@ export const GEOMETRIES: GeometryItem[] = [
       "Sisi tegaknya berupa persegi panjang pada prisma tegak.",
     ],
     targetIndex: 2,
-    modelGlbPath: "/models/prism.glb",
+    modelGlbPath: "/models/prisma-segitiga.glb",
     markerPreviewPath: "/markers/previews/prism.svg",
     formulaVolume: {
       formula: "V = Luas Alas × t",
@@ -114,7 +114,7 @@ export const GEOMETRIES: GeometryItem[] = [
       "Memiliki 5 titik sudut (satu di antaranya adalah titik puncak).",
     ],
     targetIndex: 3,
-    modelGlbPath: "/models/pyramid.glb",
+    modelGlbPath: "/models/piramida.glb",
     markerPreviewPath: "/markers/previews/pyramid.svg",
     formulaVolume: {
       formula: "V = ⅓ × Luas Alas × t",
@@ -148,7 +148,7 @@ export const GEOMETRIES: GeometryItem[] = [
       "Memiliki dimensi jari-jari (r) dan tinggi (t).",
     ],
     targetIndex: 4,
-    modelGlbPath: "/models/cylinder.glb",
+    modelGlbPath: "/models/tabung.glb",
     markerPreviewPath: "/markers/previews/cylinder.svg",
     formulaVolume: {
       formula: "V = π × r² × t",
@@ -183,7 +183,7 @@ export const GEOMETRIES: GeometryItem[] = [
       "Memiliki garis pelukis (s atau g) yang menghubungkan puncak dengan tepi lingkaran.",
     ],
     targetIndex: 5,
-    modelGlbPath: "/models/cone.glb",
+    modelGlbPath: "/models/kerucut.glb",
     markerPreviewPath: "/markers/previews/cone.svg",
     formulaVolume: {
       formula: "V = ⅓ × π × r² × t",
@@ -218,7 +218,7 @@ export const GEOMETRIES: GeometryItem[] = [
       "Setiap titik pada permukaan memiliki jarak yang sama ke titik pusat.",
     ],
     targetIndex: 6,
-    modelGlbPath: "/models/sphere.glb",
+    modelGlbPath: "/models/bola.glb",
     markerPreviewPath: "/markers/previews/sphere.svg",
     formulaVolume: {
       formula: "V = ⁴⁄₃ × π × r³",
@@ -238,6 +238,40 @@ export const GEOMETRIES: GeometryItem[] = [
       primary: "from-indigo-500 to-sky-600",
       accent: "text-indigo-600",
       bg: "bg-indigo-50 dark:bg-indigo-950/40",
+    },
+  },
+  {
+    id: "prism-hexagon",
+    name: "Prisma Segienam",
+    slug: "prisma-segienam",
+    description: "Bangun ruang tiga dimensi yang memiliki alas dan atap berbentuk segienam, serta sisi-sisi tegak berbentuk persegi panjang.",
+    characteristics: [
+      "Memiliki 8 sisi (2 segienam dan 6 persegi panjang).",
+      "Memiliki 18 rusuk.",
+      "Memiliki 12 titik sudut.",
+      "Alas dan atapnya berbentuk segienam beraturan atau tidak beraturan.",
+    ],
+    targetIndex: 7,
+    modelGlbPath: "/models/prisma-segienam.glb",
+    markerPreviewPath: "/markers/previews/prism-hexagon.svg",
+    formulaVolume: {
+      formula: "V = Luas Alas × t",
+      description: "Volume sama dengan luas alas segienam dikali tinggi prisma.",
+    },
+    formulaSurface: {
+      formula: "L = 2 × Luas Alas + Keliling Alas × t",
+      description: "Luas permukaan sama dengan dua kali luas alas ditambah keliling alas kali tinggi.",
+    },
+    variables: {
+      V: "Volume",
+      L: "Luas Permukaan",
+      "Luas Alas": "Luas segienam alas",
+      t: "Tinggi prisma",
+    },
+    color: {
+      primary: "from-slate-500 to-gray-600",
+      accent: "text-slate-600",
+      bg: "bg-slate-50 dark:bg-slate-950/40",
     },
   },
 ];

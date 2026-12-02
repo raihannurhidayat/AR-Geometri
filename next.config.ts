@@ -1,7 +1,6 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   experimental: {
     agentFeedback: true,
   },
@@ -12,6 +11,12 @@ const nextConfig: NextConfig = {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],
         as: "*.css",
+      },
+    },
+    // TAMBAHKAN BAGIAN INI
+    resolveAlias: {
+      fs: {
+        browser: "./lib/empty.ts", // Arahkan ke file kosong yang baru dibuat
       },
     },
   },
