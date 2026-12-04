@@ -189,3 +189,22 @@
   width: max-content;
   animation: marquee 25s linear infinite;
 }
+/* =========================================
+   PERBAIKAN UNTUK MINDAR AR (JANGAN DIHAPUS)
+   ========================================= */
+/* Paksa video kamera MindAR agar terlihat dan menutupi layar */
+video {
+  object-fit: cover !important;
+  width: 100% !important;
+  height: 100% !important;
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  z-index: 0 !important; 
+  /* z-index 0 agar videonya berada di bawah Canvas UI, tapi di atas background */
+}
+
+/* Pastikan canvas Three.js transparan */
+canvas {
+  background-color: transparent !important;
+}
