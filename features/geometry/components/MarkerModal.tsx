@@ -22,10 +22,15 @@ interface MarkerModalProps {
 export function MarkerModal({ open, onOpenChange }: MarkerModalProps) {
   const [downloadedId, setDownloadedId] = React.useState<string | null>(null);
 
+  const getDownloadFilename = (path: string, name: string) => {
+    const ext = path.split(".").pop() || "png";
+    return `marker-${name.toLowerCase().replace(/\s+/g, "-")}.${ext}`;
+  };
+
   const handleDownload = (path: string, name: string) => {
     const link = document.createElement("a");
     link.href = path;
-    link.download = `marker-${name.toLowerCase().replace(/\s+/g, "-")}.svg`;
+    link.download = getDownloadFilename(path, name);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -38,7 +43,7 @@ export function MarkerModal({ open, onOpenChange }: MarkerModalProps) {
       setTimeout(() => {
         const link = document.createElement("a");
         link.href = item.markerPreviewPath;
-        link.download = `marker-${item.name.toLowerCase().replace(/\s+/g, "-")}.svg`;
+        link.download = getDownloadFilename(item.markerPreviewPath, item.name);
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
@@ -88,7 +93,7 @@ export function MarkerModal({ open, onOpenChange }: MarkerModalProps) {
           </Button>
         </div>
 
-        {/* Responsive Grid of 7 Markers: 2 columns on mobile for compact layout */}
+        {/* Responsive Grid of 8 Markers: 2 columns on mobile for compact layout */}
         <div className="mt-3 sm:mt-4 grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3.5 max-h-[50vh] sm:max-h-[55vh] overflow-y-auto pr-1">
           {GEOMETRIES.map((item, index) => {
             const shadowStyles = [
@@ -105,7 +110,7 @@ export function MarkerModal({ open, onOpenChange }: MarkerModalProps) {
                 className={`group relative flex flex-col items-center rounded-xl sm:rounded-2xl border-2 border-border bg-white p-2.5 sm:p-3.5 transition-all duration-200 hover:-translate-y-0.5 ${shadowClass}`}
               >
                 {/* Marker Image Container */}
-                <div className="relative aspect-square w-full overflow-hidden rounded-lg sm:rounded-xl border-2 border-border bg-slate-900 flex items-center justify-center p-2 sm:p-3">
+                <div className="relative aspect-square w-full overflow-hidden rounded-lg sm:rounded-xl border-2 border-border bg-[#56B3D5] flex items-center justify-center p-1.5 sm:p-2">
                   <Image
                     src={item.markerPreviewPath}
                     alt={`Marker ${item.name}`}
