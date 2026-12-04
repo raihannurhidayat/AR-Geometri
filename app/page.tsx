@@ -151,7 +151,7 @@ export default function Home() {
 
                 {/* Subtitle */}
                 <p className="mt-3 sm:mt-5 text-xs sm:text-base text-muted-foreground leading-relaxed max-w-xl">
-                  Pelajari 7 bangun ruang secara visual dan taktil. Cukup arahkan kamera ponsel ke kartu pola marker, saksikan model 3D muncul di meja Anda, dan pahami rumus volume serta luas permukaannya dengan gampang!
+                  Pelajari 8 bangun ruang secara visual dan taktil. Cukup arahkan kamera ponsel ke kartu pola marker, saksikan model 3D muncul di meja Anda, dan pahami rumus volume serta luas permukaannya dengan gampang!
                 </p>
 
                 {/* Candy CTA Button Stack */}
@@ -193,7 +193,7 @@ export default function Home() {
                   </div>
                   <div className="inline-flex items-center gap-1.5 rounded-full sm:rounded-xl border-2 border-border bg-white px-2.5 sm:px-3 py-1 sm:py-2 text-[11px] sm:text-xs font-bold text-foreground shadow-[2px_2px_0px_#1E293B]">
                     <Compass className="size-3.5 sm:size-4 text-secondary shrink-0" strokeWidth={2.5} />
-                    <span>7 Bangun Ruang</span>
+                    <span>8 Bangun Ruang</span>
                   </div>
                 </div>
               </div>
@@ -405,7 +405,7 @@ export default function Home() {
           </div>
         </section>
 
-        {/* 4. 7 Bangun Ruang Showcase (Features Grid) */}
+        {/* 4. 8 Bangun Ruang Showcase (Features Grid) */}
         <section className="py-10 sm:py-20 bg-muted/40 border-t-2 border-border relative">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
             {/* Header */}
@@ -416,7 +416,7 @@ export default function Home() {
                   <span>KURIKULUM MATEMATIKA</span>
                 </Badge>
                 <h2 className="font-heading text-xl sm:text-4xl font-black text-foreground tracking-tight">
-                  Koleksi 7 Bangun Ruang 📦
+                  Koleksi 8 Bangun Ruang 📦
                 </h2>
                 <p className="mt-1 text-xs sm:text-sm text-muted-foreground">
                   Pilih kartu yang ingin kamu pelajari atau langsung pindai semuanya lewat kamera.
@@ -452,7 +452,7 @@ export default function Home() {
                     className={`group relative flex flex-col rounded-2xl border-2 border-border bg-white p-3.5 sm:p-4 transition-all duration-200 hover:-translate-y-1 ${shadowStyle}`}
                   >
                     {/* Thumbnail Preview */}
-                    <div className="relative aspect-[4/3] sm:aspect-square w-full rounded-xl border-2 border-border bg-slate-900 flex items-center justify-center p-2.5 sm:p-3 overflow-hidden">
+                    <div className="relative aspect-[4/3] sm:aspect-square w-full rounded-xl border-2 border-border bg-[#56B3D5] flex items-center justify-center p-2 sm:p-2.5 overflow-hidden">
                       <Image
                         src={item.markerPreviewPath}
                         alt={`Marker ${item.name}`}

@@ -14,7 +14,7 @@ export const GEOMETRIES: GeometryItem[] = [
     ],
     targetIndex: 0,
     modelGlbPath: "/models/kubus.glb",
-    markerPreviewPath: "/markers/previews/cube.svg",
+    markerPreviewPath: "/cards/kubus.png",
     formulaVolume: {
       formula: "V = s³",
       description: "Volume sama dengan panjang rusuk dipangkatkan tiga.",
@@ -47,7 +47,7 @@ export const GEOMETRIES: GeometryItem[] = [
     ],
     targetIndex: 1,
     modelGlbPath: "/models/balok.glb",
-    markerPreviewPath: "/markers/previews/cuboid.svg",
+    markerPreviewPath: "/cards/balok.png",
     formulaVolume: {
       formula: "V = p × l × t",
       description: "Volume sama dengan panjang dikali lebar dikali tinggi.",
@@ -82,7 +82,7 @@ export const GEOMETRIES: GeometryItem[] = [
     ],
     targetIndex: 2,
     modelGlbPath: "/models/prisma-segitiga.glb",
-    markerPreviewPath: "/markers/previews/prism.svg",
+    markerPreviewPath: "/cards/prisma-segitiga.png",
     formulaVolume: {
       formula: "V = Luas Alas × t",
       description: "Volume sama dengan luas alas segitiga dikali tinggi prisma.",
@@ -115,7 +115,7 @@ export const GEOMETRIES: GeometryItem[] = [
     ],
     targetIndex: 3,
     modelGlbPath: "/models/piramida.glb",
-    markerPreviewPath: "/markers/previews/pyramid.svg",
+    markerPreviewPath: "/cards/piramida.png",
     formulaVolume: {
       formula: "V = ⅓ × Luas Alas × t",
       description: "Volume sama dengan sepertiga dari luas alas dikalikan tinggi tegak limas.",
@@ -149,7 +149,7 @@ export const GEOMETRIES: GeometryItem[] = [
     ],
     targetIndex: 4,
     modelGlbPath: "/models/tabung.glb",
-    markerPreviewPath: "/markers/previews/cylinder.svg",
+    markerPreviewPath: "/cards/tabung.png",
     formulaVolume: {
       formula: "V = π × r² × t",
       description: "Volume sama dengan konstanta pi dikali kuadrat jari-jari dikali tinggi.",
@@ -184,7 +184,7 @@ export const GEOMETRIES: GeometryItem[] = [
     ],
     targetIndex: 5,
     modelGlbPath: "/models/kerucut.glb",
-    markerPreviewPath: "/markers/previews/cone.svg",
+    markerPreviewPath: "/cards/kerucut.png",
     formulaVolume: {
       formula: "V = ⅓ × π × r² × t",
       description: "Volume sama dengan sepertiga dari volume tabung dengan jari-jari dan tinggi sama.",
@@ -219,7 +219,7 @@ export const GEOMETRIES: GeometryItem[] = [
     ],
     targetIndex: 6,
     modelGlbPath: "/models/bola.glb",
-    markerPreviewPath: "/markers/previews/sphere.svg",
+    markerPreviewPath: "/cards/bola.png",
     formulaVolume: {
       formula: "V = ⁴⁄₃ × π × r³",
       description: "Volume sama dengan empat per tiga pi dikali jari-jari kubik.",
@@ -253,7 +253,7 @@ export const GEOMETRIES: GeometryItem[] = [
     ],
     targetIndex: 7,
     modelGlbPath: "/models/prisma-segienam.glb",
-    markerPreviewPath: "/markers/previews/prism-hexagon.svg",
+    markerPreviewPath: "/cards/prisma-segienam.png",
     formulaVolume: {
       formula: "V = Luas Alas × t",
       description: "Volume sama dengan luas alas segienam dikali tinggi prisma.",
