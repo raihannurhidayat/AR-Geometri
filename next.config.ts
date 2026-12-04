@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  reactStrictMode: false, // TAMBAHAN: sementara, untuk tes AR
+
   experimental: {
     agentFeedback: true,
   },
