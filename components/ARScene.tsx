@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useImperativeHandle,
   useRef,
@@ -11,6 +12,8 @@ import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
 // @ts-expect-error -- mind-ar does not ship TypeScript declarations for this entry point
 import { MindARThree } from "mind-ar/dist/mindar-image-three.prod.js";
+import { AlertTriangle, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { GEOMETRIES } from "@/features/geometry/data/geometries";
 import type { GeometryItem } from "@/features/geometry/types/geometry";
 import { cn } from "@/lib/utils";
@@ -38,7 +41,7 @@ interface MindARThreeInstance {
   camera: THREE.Camera;
   anchors: MindARAnchor[];
   controller?: MindARController;
-  video?: HTMLVideoElement;
+  video?: HTMLVideoElement | null;
   ui?: {
     loadingModal?: HTMLElement;
     scanningMask?: HTMLElement;
@@ -127,6 +130,10 @@ function normalizeModelForAnchor(model: THREE.Object3D): THREE.Group {
  */
 function normalizeModelForInspection(sourceModel: THREE.Object3D): THREE.Group {
   const cloned = sourceModel.clone(true);
+  cloned.traverse((obj) => {
+    obj.frustumCulled = false;
+  });
+
   const wrapper = new THREE.Group();
   const box = new THREE.Box3().setFromObject(cloned);
   const size = new THREE.Vector3();
@@ -141,6 +148,42 @@ function normalizeModelForInspection(sourceModel: THREE.Object3D): THREE.Group {
   cloned.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
   wrapper.add(cloned);
   return wrapper;
+}
+
+function loadGlbModel(loader: GLTFLoader, path: string): Promise<THREE.Group> {
+  return new Promise((resolve, reject) => {
+    loader.load(
+      path,
+      (gltf: GLTF) => resolve(gltf.scene),
+      undefined,
+      (err: unknown) => reject(err)
+    );
+  });
+}
+
+/**
+ * Enforce explicit stacking order and compositing layers so mobile WebKit / Android
+ * hardware video surfaces never paint over the transparent Three.js WebGL canvas.
+ */
+function configureMindARLayers(instance: MindARThreeInstance) {
+  const canvas = instance.renderer.domElement;
+  canvas.style.zIndex = "2";
+  canvas.style.transform = "translateZ(0)";
+  canvas.style.backgroundColor = "transparent";
+  canvas.style.pointerEvents = "none";
+
+  if (instance.cssRenderer?.domElement) {
+    instance.cssRenderer.domElement.style.zIndex = "3";
+    instance.cssRenderer.domElement.style.pointerEvents = "none";
+  }
+
+  if (instance.video) {
+    instance.video.muted = true;
+    instance.video.playsInline = true;
+    instance.video.style.zIndex = "0";
+    instance.video.style.pointerEvents = "none";
+    instance.video.style.transform = "translateZ(0)";
+  }
 }
 
 function addSceneLighting(scene: THREE.Scene) {
@@ -189,6 +232,7 @@ export default function ARScene({
   const [initEpoch, setInitEpoch] = useState(0);
   const [isLocked, setIsLocked] = useState(false);
   const [isLoadingLockedModel, setIsLoadingLockedModel] = useState(false);
+  const [modelError, setModelError] = useState<string | null>(null);
 
   // Latest callback refs so MindAR/animation callbacks never read stale closures
   const onAutoRotateChangeRef = useRef(onAutoRotateChange);
@@ -219,7 +263,10 @@ export default function ARScene({
   const isLockedRef = useRef(false);
   const lockedGeoIdRef = useRef<string | null>(null);
   const isRescanningRef = useRef(false);
-  const modelPromisesRef = useRef<Map<string, Promise<THREE.Group>>>(new Map());
+  const processingLoopRunningRef = useRef(false);
+  const processIdleWaitersRef = useRef<Array<() => void>>([]);
+  const modelLoaderRef = useRef<GLTFLoader | null>(null);
+  const modelCacheRef = useRef<Map<string, Promise<THREE.Group>>>(new Map());
 
   const inspectionRef = useRef<{
     scene: THREE.Scene;
@@ -234,40 +281,92 @@ export default function ARScene({
   const lastPointerPosRef = useRef({ x: 0, y: 0 });
   const lastPinchDistanceRef = useRef<number | null>(null);
 
-  const mountLockedGeometry = async (geo: GeometryItem) => {
-    const inspection = inspectionRef.current;
-    if (!inspection) return;
+  const getOrLoadModel = useCallback((geo: GeometryItem): Promise<THREE.Group> => {
+    const existing = modelCacheRef.current.get(geo.id);
+    if (existing) return existing;
 
-    while (inspection.pivotGroup.children.length > 0) {
-      inspection.pivotGroup.remove(inspection.pivotGroup.children[0]);
-    }
-    inspection.pivotGroup.rotation.set(DEFAULT_ROTATION_X, DEFAULT_ROTATION_Y, 0);
-    inspection.entranceScale = 0.65;
+    const loader = modelLoaderRef.current ?? new GLTFLoader();
+    modelLoaderRef.current = loader;
 
-    const modelPromise = modelPromisesRef.current.get(geo.id);
-    if (!modelPromise) return;
-
-    setIsLoadingLockedModel(true);
-    try {
-      const sourceModel = await modelPromise;
-      if (
-        !isMountedRef.current ||
-        !isLockedRef.current ||
-        lockedGeoIdRef.current !== geo.id ||
-        !inspectionRef.current
-      ) {
-        return;
+    const promise = loadGlbModel(loader, geo.modelGlbPath).catch((err) => {
+      if (modelCacheRef.current.get(geo.id) === promise) {
+        modelCacheRef.current.delete(geo.id);
       }
-      const normalized = normalizeModelForInspection(sourceModel);
-      inspectionRef.current.pivotGroup.add(normalized);
-    } catch (err) {
-      console.error(`Gagal menyiapkan model inspeksi ${geo.modelGlbPath}:`, err);
-    } finally {
-      if (isMountedRef.current) {
-        setIsLoadingLockedModel(false);
-      }
+      throw err;
+    });
+    modelCacheRef.current.set(geo.id, promise);
+    return promise;
+  }, []);
+
+  const waitProcessingLoopIdle = useCallback(async (controller?: MindARController) => {
+    if (!controller) return;
+    controller.stopProcessVideo();
+    if (processingLoopRunningRef.current) {
+      await new Promise<void>((resolve) => {
+        const timeoutId = window.setTimeout(() => {
+          processingLoopRunningRef.current = false;
+          resolve();
+        }, 450);
+        processIdleWaitersRef.current.push(() => {
+          window.clearTimeout(timeoutId);
+          resolve();
+        });
+      });
     }
-  };
+    await waitAnimationFrames(2);
+  }, []);
+
+  const mountLockedGeometry = useCallback(
+    async (geo: GeometryItem) => {
+      const inspection = inspectionRef.current;
+      if (!inspection) return;
+
+      while (inspection.pivotGroup.children.length > 0) {
+        inspection.pivotGroup.remove(inspection.pivotGroup.children[0]);
+      }
+      inspection.pivotGroup.rotation.set(DEFAULT_ROTATION_X, DEFAULT_ROTATION_Y, 0);
+      inspection.entranceScale = 0.65;
+
+      setModelError(null);
+      setIsLoadingLockedModel(true);
+      try {
+        const sourceModel = await getOrLoadModel(geo);
+        if (
+          !isMountedRef.current ||
+          !isLockedRef.current ||
+          lockedGeoIdRef.current !== geo.id ||
+          !inspectionRef.current
+        ) {
+          return;
+        }
+        const normalized = normalizeModelForInspection(sourceModel);
+        inspectionRef.current.pivotGroup.add(normalized);
+      } catch (err) {
+        console.error(`Gagal menyiapkan model inspeksi ${geo.modelGlbPath}:`, err);
+        if (
+          isMountedRef.current &&
+          isLockedRef.current &&
+          lockedGeoIdRef.current === geo.id
+        ) {
+          setModelError("Model 3D gagal dimuat. Periksa koneksi lalu coba lagi.");
+        }
+      } finally {
+        if (isMountedRef.current) {
+          setIsLoadingLockedModel(false);
+        }
+      }
+    },
+    [getOrLoadModel]
+  );
+
+  const handleRetryModelLoad = useCallback(() => {
+    const geoId = lockedGeoIdRef.current;
+    if (!geoId) return;
+    const geo = GEOMETRIES.find((item) => item.id === geoId);
+    if (!geo) return;
+    modelCacheRef.current.delete(geo.id);
+    void mountLockedGeometry(geo);
+  }, [mountLockedGeometry]);
 
   useImperativeHandle(
     ref,
@@ -283,6 +382,7 @@ export default function ARScene({
           lockedGeoIdRef.current = null;
           setIsLocked(false);
           setIsLoadingLockedModel(false);
+          setModelError(null);
 
           if (inspectionRef.current) {
             const { pivotGroup } = inspectionRef.current;
@@ -299,9 +399,7 @@ export default function ARScene({
             anchor.group.visible = false;
           }
 
-          instance.controller?.stopProcessVideo();
-          // Yield 2 animation frames so any in-flight MindAR processVideo loop exits cleanly
-          await waitAnimationFrames(2);
+          await waitProcessingLoopIdle(instance.controller);
 
           if (!isMountedRef.current || mindarRef.current !== instance) return;
 
@@ -310,6 +408,7 @@ export default function ARScene({
           }
 
           if (instance.controller && instance.video) {
+            processingLoopRunningRef.current = true;
             instance.controller.processVideo(instance.video);
           }
 
@@ -336,22 +435,53 @@ export default function ARScene({
         lockedGeoIdRef.current = null;
         setIsLocked(false);
         setIsLoadingLockedModel(false);
+        setModelError(null);
         setInitEpoch((prev) => prev + 1);
       },
     }),
-    []
+    [waitProcessingLoopIdle]
   );
 
   // 1. Initialize MindAR + Inspection Three.js Scene
   useEffect(() => {
     isMountedRef.current = true;
+    isLockedRef.current = false;
+    lockedGeoIdRef.current = null;
+    isRescanningRef.current = false;
+    processingLoopRunningRef.current = false;
+
     let isCancelled = false;
+    let isDisposing = false;
     let mindarThree: MindARThreeInstance | null = null;
+    let rendererCanvas: HTMLCanvasElement | null = null;
     const container = containerRef.current;
     let mountEl: HTMLDivElement | null = null;
 
+    const handleWebGLContextLost = (event: Event) => {
+      if (isDisposing || isCancelled) return;
+      event.preventDefault();
+      console.error("WebGL context lost on AR canvas.");
+      onStatusChangeRef.current({
+        phase: "error",
+        errorTitle: "Tampilan 3D Terhenti",
+        errorMessage:
+          "Memori grafis perangkat terganggu. Ketuk tombol di bawah untuk memulai ulang kamera AR.",
+      });
+    };
+
     const cleanupMindAR = () => {
+      isDisposing = true;
       window.removeEventListener("resize", handleResize);
+      if (rendererCanvas) {
+        rendererCanvas.removeEventListener("webglcontextlost", handleWebGLContextLost);
+        rendererCanvas = null;
+      }
+
+      isLockedRef.current = false;
+      lockedGeoIdRef.current = null;
+      isRescanningRef.current = false;
+      processingLoopRunningRef.current = false;
+      processIdleWaitersRef.current.splice(0).forEach((resolve) => resolve());
 
       if (mindarThree) {
         try {
@@ -362,8 +492,11 @@ export default function ARScene({
             const tracks = (mindarThree.video.srcObject as MediaStream).getTracks();
             tracks.forEach((track) => track.stop());
           }
+          // Clear reference so MindAR's own unremovable window resize handler becomes a no-op
+          mindarThree.video = undefined;
           mindarThree.controller?.dispose?.();
           mindarThree.renderer?.dispose?.();
+          mindarThree.renderer?.forceContextLoss?.();
           mindarThree.ui?.loadingModal?.remove?.();
           mindarThree.ui?.scanningMask?.remove?.();
           mindarThree.ui?.compatibilityModal?.remove?.();
@@ -378,7 +511,7 @@ export default function ARScene({
       }
 
       inspectionRef.current = null;
-      modelPromisesRef.current.clear();
+      modelCacheRef.current.clear();
 
       if (mountEl) {
         mountEl.remove();
@@ -393,8 +526,9 @@ export default function ARScene({
 
       const w = targetContainer.clientWidth || window.innerWidth;
       const h = targetContainer.clientHeight || window.innerHeight;
-      const aspect = w / Math.max(h, 1);
+      if (w <= 0 || h <= 0) return;
 
+      const aspect = w / h;
       inspection.camera.aspect = aspect;
       inspection.camera.updateProjectionMatrix();
       inspection.fitSize = computeInspectionFitSize(aspect);
@@ -403,6 +537,9 @@ export default function ARScene({
     const init = async () => {
       try {
         if (!container || isCancelled) return;
+        setIsLocked(false);
+        setIsLoadingLockedModel(false);
+        setModelError(null);
         onStatusChangeRef.current({ phase: "loading" });
 
         const isLocalhost =
@@ -429,6 +566,7 @@ export default function ARScene({
         }
 
         mountEl = document.createElement("div");
+        mountEl.dataset.mindarContainer = "true";
         mountEl.className = "relative w-full h-full z-0 isolate overflow-hidden";
         container.appendChild(mountEl);
 
@@ -447,13 +585,11 @@ export default function ARScene({
         mindarThree = instance;
         mindarRef.current = instance;
 
-        // Ensure CSS3D overlay never blocks pointer/touch events on our interaction layer
-        if (instance.cssRenderer?.domElement) {
-          instance.cssRenderer.domElement.style.pointerEvents = "none";
-        }
-
         const { renderer, scene, camera } = instance;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        rendererCanvas = renderer.domElement;
+        rendererCanvas.addEventListener("webglcontextlost", handleWebGLContextLost);
+        configureMindARLayers(instance);
         addSceneLighting(scene);
 
         // Setup standalone inspection scene & camera so locked 3D objects stay centered
@@ -488,34 +624,22 @@ export default function ARScene({
 
         window.addEventListener("resize", handleResize);
 
-        const loader = new GLTFLoader();
-
         // Preload all GLB models and attach cloned previews to MindAR anchors
         GEOMETRIES.forEach((geo) => {
           const anchor = instance.addAnchor(geo.targetIndex);
 
-          const loadPromise = new Promise<THREE.Group>((resolve, reject) => {
-            loader.load(
-              geo.modelGlbPath,
-              (gltf: GLTF) => {
-                if (isCancelled) {
-                  reject(new Error("Unmounted"));
-                  return;
-                }
-                const anchorCopy = gltf.scene.clone(true);
-                const wrapper = normalizeModelForAnchor(anchorCopy);
-                anchor.group.add(wrapper);
-                resolve(gltf.scene);
-              },
-              undefined,
-              (err: unknown) => {
-                console.error(`Gagal memuat model ${geo.modelGlbPath}:`, err);
-                reject(err);
+          void getOrLoadModel(geo)
+            .then((loadedScene) => {
+              if (isCancelled || mindarRef.current !== instance) return;
+              const anchorCopy = loadedScene.clone(true);
+              const wrapper = normalizeModelForAnchor(anchorCopy);
+              anchor.group.add(wrapper);
+            })
+            .catch((err) => {
+              if (!isCancelled) {
+                console.warn(`Preload model ${geo.modelGlbPath} tertunda/gagal:`, err);
               }
-            );
-          });
-
-          modelPromisesRef.current.set(geo.id, loadPromise);
+            });
 
           anchor.onTargetFound = () => {
             if (isCancelled || isLockedRef.current || isRescanningRef.current) return;
@@ -540,11 +664,25 @@ export default function ARScene({
           anchor.onTargetLost = () => {};
         });
 
+        processingLoopRunningRef.current = true;
         await instance.start();
         if (isCancelled) {
           cleanupMindAR();
           return;
         }
+
+        if (instance.controller) {
+          const origOnUpdate = instance.controller.onUpdate;
+          instance.controller.onUpdate = (data) => {
+            origOnUpdate?.(data);
+            if (data.type === "processDone" && !instance.controller?.processingVideo) {
+              processingLoopRunningRef.current = false;
+              processIdleWaitersRef.current.splice(0).forEach((resolve) => resolve());
+            }
+          };
+        }
+
+        configureMindARLayers(instance);
 
         if (instance.video?.play) {
           instance.video.play().catch(() => {});
@@ -607,7 +745,7 @@ export default function ARScene({
       window.clearTimeout(timerId);
       cleanupMindAR();
     };
-  }, [initEpoch]);
+  }, [getOrLoadModel, initEpoch, mountLockedGeometry]);
 
   // 2. Interactive Pointer & Touch Gestures for Locked 3D Model
   useEffect(() => {
@@ -761,6 +899,32 @@ export default function ARScene({
           <div className="flex items-center gap-2 rounded-full border-2 border-[#1E293B] bg-[#FFFDF5] px-4 py-2 text-xs font-bold text-foreground shadow-[3px_3px_0px_#1E293B]">
             <div className="size-4 rounded-full border-2 border-[#8B5CF6]/30 border-t-[#8B5CF6] animate-spin" />
             <span>Memuat model 3D...</span>
+          </div>
+        </div>
+      )}
+
+      {/* Retry card if GLB model fails to load on slow or flaky mobile connections */}
+      {isLocked && !isLoadingLockedModel && modelError && (
+        <div className="absolute inset-0 z-25 flex items-center justify-center p-6 pointer-events-none">
+          <div className="pointer-events-auto max-w-xs w-full rounded-3xl border-2 border-[#1E293B] bg-[#FFFDF5] p-5 text-center shadow-[6px_6px_0px_#1E293B]">
+            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl border-2 border-[#1E293B] bg-[#FBBF24] text-[#1E293B] shadow-[3px_3px_0px_#1E293B]">
+              <AlertTriangle className="size-6" strokeWidth={2.5} />
+            </div>
+            <p className="font-heading text-sm font-black text-foreground">
+              Model 3D Gagal Dimuat
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground leading-relaxed">
+              {modelError}
+            </p>
+            <Button
+              size="sm"
+              variant="candyMint"
+              onClick={handleRetryModelLoad}
+              className="mt-4 w-full gap-1.5 text-xs font-bold"
+            >
+              <RefreshCw className="size-3.5" strokeWidth={2.5} />
+              <span>Muat Ulang Model 3D</span>
+            </Button>
           </div>
         </div>
       )}

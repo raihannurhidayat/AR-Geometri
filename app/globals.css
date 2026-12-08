@@ -189,3 +189,13 @@
   width: max-content;
   animation: marquee 25s linear infinite;
 }
+
+/* Prevent Tailwind v4 Preflight (img, video { max-width: 100% }) from clipping MindAR cover video sizing */
+[data-mindar-container] video {
+  max-width: none !important;
+  max-height: none !important;
+}
+
+[data-mindar-container] canvas {
+  background-color: transparent !important;
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
@@ -57,6 +57,19 @@ export default function ScanPage() {
   const [isFormulaDrawerOpen, setIsFormulaDrawerOpen] = useState(false);
   const [isMarkerModalOpen, setIsMarkerModalOpen] = useState(false);
   const [isRescanning, setIsRescanning] = useState(false);
+
+  // Reset transient session state when Next.js <Activity> hides /scan on route change
+  useLayoutEffect(() => {
+    return () => {
+      setStatusInfo({ phase: "loading" });
+      setLockedGeometry(null);
+      setAutoRotate(true);
+      setScaleFactor(1);
+      setIsFormulaDrawerOpen(false);
+      setIsMarkerModalOpen(false);
+      setIsRescanning(false);
+    };
+  }, []);
 
   const handleTargetLocked = useCallback((geo: GeometryItem) => {
     setLockedGeometry(geo);
